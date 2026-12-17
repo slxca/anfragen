@@ -2,6 +2,11 @@ import { stripZoneId } from '../../core/address.js';
 import type { Connection } from '../../types.js';
 import type { RawConnection } from '../shared.js';
 
+interface Owner {
+  name: string;
+  pid: number;
+}
+
 interface Endpoint {
   ip: string;
   port: number;
@@ -16,7 +21,7 @@ export function isHeaderLine(line: string): boolean {
  * Parses "Discord Canary.1071" into name + pid.
  * Names may contain dots and spaces, so only the LAST dot separates the pid.
  */
-export function parseProcessLabel(label: string): { name: string; pid: number } | null {
+export function parseProcessLabel(label: string): Owner | null {
   const dot = label.lastIndexOf('.');
   if (dot <= 0) return null;
   const pid = Number(label.slice(dot + 1));
@@ -44,36 +49,46 @@ function isIpv6(text: string): boolean {
   return text.split(':').length > 2;
 }
 
+interface ConnectionTarget {
+  protocol: Connection['protocol'];
+  /** "local<->remote" exactly as nettop printed it; makes the id stable. */
+  pair: string;
+  remote: Endpoint;
+}
+
+/** Splits "tcp4 192.168.1.5:5000<->17.57.146.58:5223" into protocol and remote. */
+function parseTarget(name: string): ConnectionTarget | null {
+  const space = name.indexOf(' ');
+  if (space === -1) return null;
+  const protocol = parseProtocol(name.slice(0, space));
+  const pair = name.slice(space + 1);
+  const [local, remoteText] = pair.split('<->');
+  if (!protocol || !local || !remoteText) return null;
+
+  const remote = parseEndpoint(remoteText);
+  return remote ? { protocol, pair, remote } : null;
+}
+
 /**
  * Parses one connection line, e.g.
  * "tcp4 192.168.1.5:5000<->17.57.146.58:5223,1073786,1853184,".
  * Returns null for listeners, wildcards, lines without counters and garbage.
  */
-export function parseConnectionLine(
-  line: string,
-  owner: { name: string; pid: number },
-): RawConnection | null {
+export function parseConnectionLine(line: string, owner: Owner): RawConnection | null {
   const [name = '', inField, outField] = line.split(',');
   const bytesIn = parseCounter(inField);
   const bytesOut = parseCounter(outField);
   if (bytesIn === null || bytesOut === null) return null;
 
-  const space = name.indexOf(' ');
-  if (space === -1) return null;
-  const protocol = parseProtocol(name.slice(0, space));
-  const [local, remote] = name.slice(space + 1).split('<->');
-  if (!protocol || !local || !remote) return null;
-
-  const remoteEndpoint = parseEndpoint(remote);
-  if (!remoteEndpoint) return null;
-  const remoteIp = stripZoneId(remoteEndpoint.ip);
+  const target = parseTarget(name);
+  if (!target) return null;
   return {
-    id: `${owner.pid}:${protocol}:${name.slice(space + 1)}`,
-    protocol,
+    id: `${owner.pid}:${target.protocol}:${target.pair}`,
+    protocol: target.protocol,
     process: owner.name,
     pid: owner.pid,
-    remoteIp,
-    remotePort: remoteEndpoint.port,
+    remoteIp: stripZoneId(target.remote.ip),
+    remotePort: target.remote.port,
     bytesIn,
     bytesOut,
   };
@@ -92,23 +107,36 @@ function parseCounter(field: string | undefined): number | null {
   return Number.isFinite(value) && value >= 0 ? value : null;
 }
 
+function isIgnorable(line: string): boolean {
+  return line.trim() === '' || isHeaderLine(line);
+}
+
+/** First CSV field: process label or "tcp4 local<->remote". */
+function labelOf(line: string): string {
+  return line.split(',')[0] ?? '';
+}
+
+function parseOwnedLine(line: string, owner: Owner | null): RawConnection | null {
+  return owner ? parseConnectionLine(line, owner) : null;
+}
+
 /**
  * Parses all lines of ONE nettop sample (header excluded). Process lines
  * ("name.pid,in,out,") set the owner of the connection lines that follow.
  */
 export function parseSample(lines: string[]): RawConnection[] {
   const result: RawConnection[] = [];
-  let owner: { name: string; pid: number } | null = null;
+  let owner: Owner | null = null;
 
   for (const line of lines) {
-    if (line.trim() === '' || isHeaderLine(line)) continue;
-    const [label = ''] = line.split(',');
-    if (/^(tcp|udp)\d* /.test(label)) {
-      const connection = owner ? parseConnectionLine(line, owner) : null;
-      if (connection) result.push(connection);
+    if (isIgnorable(line)) continue;
+    const label = labelOf(line);
+    if (!/^(tcp|udp)\d* /.test(label)) {
+      owner = parseProcessLabel(label);
       continue;
     }
-    owner = parseProcessLabel(label);
+    const connection = parseOwnedLine(line, owner);
+    if (connection) result.push(connection);
   }
   return result;
 }

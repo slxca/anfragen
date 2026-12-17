@@ -15,7 +15,19 @@ interface Owner {
 const UNKNOWN_OWNER: Owner = { name: 'unknown', pid: 0 };
 
 /** "netid state recv-q send-q local peer [process]" - the process part may contain spaces. */
-const SOCKET_LINE = /^(tcp|udp)\S*\s+(\S+)\s+\d+\s+\d+\s+(\S+)\s+(\S+)\s*(.*)$/;
+const SOCKET_LINE =
+  /^(?<netid>tcp|udp)\S*\s+(?<state>\S+)\s+\d+\s+\d+\s+(?<local>\S+)\s+(?<peer>\S+)\s*(?<processText>.*)$/;
+
+interface SocketFields {
+  netid: string;
+  state: string;
+  local: string;
+  peer: string;
+  processText: string;
+}
+
+/** States without a live peer: nothing to show. */
+const IGNORED_STATES = new Set(['LISTEN', 'TIME-WAIT']);
 
 /**
  * Parses "192.168.1.5:443", "[2a00:1450::200e]:443", "127.0.0.53%lo:53".
@@ -52,20 +64,23 @@ export function parseCounters(infoLine: string): SocketCounters {
   return { bytesIn: read('bytes_received'), bytesOut: read('bytes_sent') };
 }
 
+function splitSocketLine(line: string): SocketFields | null {
+  const match = SOCKET_LINE.exec(line.trim());
+  return match?.groups ? (match.groups as unknown as SocketFields) : null;
+}
+
 /** Parses one socket line (no info line). Returns null for listeners and garbage. */
 export function parseSocketLine(line: string): RawConnection | null {
-  const match = SOCKET_LINE.exec(line.trim());
-  if (!match) return null;
-  const [, netid, state, local, peer, processText = ''] = match;
-  if (state === 'LISTEN' || state === 'TIME-WAIT') return null;
+  const fields = splitSocketLine(line);
+  if (!fields || IGNORED_STATES.has(fields.state)) return null;
 
-  const remote = parseSsEndpoint(peer ?? '');
-  if (!remote || !local) return null;
+  const remote = parseSsEndpoint(fields.peer);
+  if (!remote) return null;
 
-  const owner = parseOwner(processText);
-  const protocol = netid === 'tcp' ? 'TCP' : 'UDP';
+  const owner = parseOwner(fields.processText);
+  const protocol = fields.netid === 'tcp' ? 'TCP' : 'UDP';
   return {
-    id: `${owner.pid}:${protocol}:${local}<->${peer}`,
+    id: `${owner.pid}:${protocol}:${fields.local}<->${fields.peer}`,
     protocol,
     process: owner.name,
     pid: owner.pid,
@@ -86,11 +101,15 @@ export function parseSsOutput(output: string): RawConnection[] {
 
   for (const line of output.split('\n')) {
     if (/^\s/.test(line)) {
-      if (current) Object.assign(current, parseCounters(line));
+      addCounters(current, line);
       continue;
     }
     current = parseSocketLine(line);
     if (current) result.push(current);
   }
   return result;
+}
+
+function addCounters(socket: RawConnection | null, infoLine: string): void {
+  if (socket) Object.assign(socket, parseCounters(infoLine));
 }

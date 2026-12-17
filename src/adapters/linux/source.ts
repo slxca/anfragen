@@ -56,7 +56,7 @@ export class LinuxNetworkSource implements NetworkSource {
   }
 }
 
-function toFriendlyError(error: Error & { code?: string | number }): Error {
+function toFriendlyError(error: { code?: string | number | null; message: string }): Error {
   if (error.code === 'ENOENT') {
     return new Error('Could not find `ss`. Install iproute2 (e.g. `apt install iproute2`).');
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Connection } from '../../../src/types.js';
-import { groupConnections, rowRate, sortRows } from '../../../src/ui/model/group.js';
+import { groupConnections, rowRate, sortRows, type Row } from '../../../src/ui/model/group.js';
 
 function conn(overrides: Partial<Connection>): Connection {
   return {
@@ -29,8 +29,15 @@ describe('groupConnections', () => {
   });
 });
 
+/** Groups a single connection and returns its row. */
+function toRow(overrides: Partial<Connection>): Row {
+  const [row] = groupConnections([conn(overrides)]);
+  if (!row) throw new Error('expected one row');
+  return row;
+}
+
 describe('rowRate', () => {
-  const row = groupConnections([conn({ bytesInPerSec: 10, bytesOutPerSec: 30 })])[0]!;
+  const row = toRow({ bytesInPerSec: 10, bytesOutPerSec: 30 });
 
   it('uses the dominant direction for "all"', () => {
     expect(rowRate(row, 'all')).toEqual({ value: 40, arrow: '↑' });
@@ -42,7 +49,7 @@ describe('rowRate', () => {
   });
 
   it('has no arrow when idle', () => {
-    const idle = groupConnections([conn({})])[0]!;
+    const idle = toRow({});
     expect(rowRate(idle, 'all')).toEqual({ value: 0, arrow: ' ' });
   });
 });

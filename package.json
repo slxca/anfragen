@@ -1,41 +1,72 @@
 {
   "name": "anfragen",
   "version": "0.1.0",
-  "description": "Minimalist CLI showing live network traffic",
+  "description": "Minimalist terminal UI showing live incoming and outgoing network traffic per process.",
+  "funding": "https://github.com/sponsors/slxca",
+  "keywords": [
+    "network",
+    "traffic",
+    "monitor",
+    "bandwidth",
+    "nettop",
+    "ss",
+    "tui",
+    "ink",
+    "terminal",
+    "cli"
+  ],
+  "homepage": "https://github.com/slxca/anfragen#readme",
+  "bugs": {
+    "url": "https://github.com/slxca/anfragen/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/slxca/anfragen.git"
+  },
+  "license": "Apache-2.0",
+  "author": "slxca",
   "type": "module",
   "bin": {
     "anfragen": "./dist/cli.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE",
+    "README.md"
   ],
   "engines": {
     "node": ">=22"
   },
+  "os": [
+    "darwin",
+    "linux"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsup",
     "start": "node dist/cli.js",
+    "clean": "rm -rf dist coverage",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "prepublishOnly": "npm run typecheck && npm test && npm run build"
-  },
-  "devDependencies": {
-    "@types/node": "^26.6.12",
-    "@types/react": "^19.3.4",
-    "tsup": "^9.0.0",
-    "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "test:coverage": "vitest run --coverage",
+    "prepublishOnly": "npm run lint && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
     "ink": "^8.0.0",
     "react": "^19.3.1"
   },
-  "keywords": [
-    "network",
-    "traffic",
-    "cli",
-    "tui",
-    "monitor"
-  ],
-  "license": "MIT"
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
+    "tsup": "^9.0.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
 }

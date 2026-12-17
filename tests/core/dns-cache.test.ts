@@ -24,6 +24,9 @@ describe('createDnsCache', () => {
     expect(resolver).toHaveBeenCalledTimes(1);
   });
 
+});
+
+describe('createDnsCache failures and eviction', () => {
   it('falls back to the IP and caches failures', async () => {
     const resolver = vi.fn().mockRejectedValue(new Error('ENOTFOUND'));
     const cache = createDnsCache({ resolver });

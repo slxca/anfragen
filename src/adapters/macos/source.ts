@@ -18,7 +18,12 @@ const NETTOP_ARGS = ['-n', '-L', '0', '-s', '1', '-J', 'bytes_in,bytes_out'];
 const PTY_WRAPPER = ['-q', '/dev/null', 'nettop', ...NETTOP_ARGS];
 
 /** `script` echoes a literal "^D" plus backspaces before the real output. */
-const PTY_PREAMBLE = /^\^D\x08*/;
+function stripPtyPreamble(line: string): string {
+  if (!line.startsWith('^D')) return line;
+  let end = 2;
+  while (line[end] === '\b') end++;
+  return line.slice(end);
+}
 
 /** NetworkSource backed by the macOS `nettop` tool. */
 export class MacosNetworkSource implements NetworkSource {
@@ -36,7 +41,8 @@ export class MacosNetworkSource implements NetworkSource {
     const child = spawn('script', PTY_WRAPPER, { stdio: ['ignore', 'pipe', 'pipe'] });
     this.child = child;
     this.watchProcess(child, onError);
-    createInterface({ input: child.stdout! }).on('line', (line) => {
+    if (!child.stdout) return;
+    createInterface({ input: child.stdout }).on('line', (line) => {
       this.handleLine(line, onData);
     });
   }
@@ -64,7 +70,7 @@ export class MacosNetworkSource implements NetworkSource {
 
   /** A header line marks the end of the previous sample, so flush then. */
   private handleLine(rawLine: string, onData: (connections: Connection[]) => void): void {
-    const line = rawLine.replace(PTY_PREAMBLE, '');
+    const line = stripPtyPreamble(rawLine);
     if (isHeaderLine(line)) {
       this.flushSample(onData);
       return;

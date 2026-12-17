@@ -98,6 +98,9 @@ describe('parseConnectionLine', () => {
     expect(result?.remoteIp).toBe('127.0.0.1');
   });
 
+});
+
+describe('parseConnectionLine on invalid input', () => {
   it.each([
     ['listener without counters', 'tcp4 127.0.0.1:8021<->*:*,,,'],
     ['wildcard remote with counters', 'udp4 *:51924<->*:*,0,1793,'],

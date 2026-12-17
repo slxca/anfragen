@@ -30,8 +30,8 @@ const PROTOCOL_ORDER: readonly ProtocolChoice[] = ['all', 'TCP', 'UDP'];
 const DIRECTION_ORDER: readonly DirectionChoice[] = ['all', 'in', 'out'];
 
 function next<T>(order: readonly T[], current: T): T {
-  const index = order.indexOf(current);
-  return order[(index + 1) % order.length] ?? order[0]!;
+  const nextIndex = (order.indexOf(current) + 1) % order.length;
+  return order[nextIndex] ?? current;
 }
 
 /** Pure reducer: one keypress action in, new state out. */

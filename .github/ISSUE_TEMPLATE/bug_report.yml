@@ -1,0 +1,54 @@
+name: Bug Report
+description: Report a crash, wrong numbers, a rendering glitch, or a leftover child process in anfragen.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug in **anfragen**. Please provide a minimal reproduction so we can isolate and fix it quickly.
+
+  - type: input
+    id: version
+    attributes:
+      label: anfragen Version
+      description: Output of `npm ls -g anfragen` (or commit SHA if built from source).
+      placeholder: "0.1.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Operating System
+      options:
+        - macOS
+        - Linux
+    validations:
+      required: true
+
+  - type: input
+    id: runtime_versions
+    attributes:
+      label: Node.js & Terminal
+      description: Your Node.js version and terminal emulator (and its size, e.g. 120x30).
+      placeholder: "Node 22.11.0, iTerm2, 120x30"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the expected behavior and what actually happened. Screenshots are welcome.
+    validations:
+      required: true
+
+  - type: textarea
+    id: tool_output
+    attributes:
+      label: Raw tool output (optional)
+      description: For parsing problems, paste a few relevant lines of `nettop -n -L 1 -J bytes_in,bytes_out` (macOS) or `ss -tunpi` (Linux). Remove anything private.
+      render: shell
+    validations:
+      required: false

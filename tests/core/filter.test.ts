@@ -39,6 +39,9 @@ describe('applyFilter', () => {
     expect(applyFilter([inOnly, outOnly], { ...noFilter, direction: 'all' })).toHaveLength(2);
   });
 
+});
+
+describe('applyFilter by localhost, search and combination', () => {
   it('hides localhost connections only when requested', () => {
     const local = conn({ id: 'l', remoteIp: '127.0.0.1' });
     const v6 = conn({ id: 'v6', remoteIp: '::1' });
