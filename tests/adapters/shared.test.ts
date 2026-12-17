@@ -59,3 +59,11 @@ describe('computeConnections', () => {
     expect(computeConnections(previous, [], 1)).toEqual([]);
   });
 });
+
+describe('computeConnections stall protection', () => {
+  it('does not turn a tiny elapsed gap into a spike', () => {
+    const previous = toSnapshot([{ id: 'a', protocol: 'TCP', process: 'p', pid: 1, remoteIp: '1.1.1.1', remotePort: 1, bytesIn: 0, bytesOut: 0 }]);
+    const [c] = computeConnections(previous, [{ id: 'a', protocol: 'TCP', process: 'p', pid: 1, remoteIp: '1.1.1.1', remotePort: 1, bytesIn: 1000, bytesOut: 0 }], 0.001);
+    expect(c?.bytesInPerSec).toBe(2000);
+  });
+});

@@ -54,3 +54,16 @@ describe('toFilter', () => {
     expect(filter).toMatchObject({ protocol: 'UDP', direction: 'in' });
   });
 });
+
+describe('scale mode', () => {
+  it('cycles log → auto → fixed → log with the s key', () => {
+    expect(keyToCommand('s')).toEqual({ type: 'cycleScale' });
+    const seen = [initialUiState.scale];
+    let state = initialUiState;
+    for (let i = 0; i < 3; i++) {
+      state = uiReducer(state, { type: 'cycleScale' });
+      seen.push(state.scale);
+    }
+    expect(seen).toEqual(['log', 'auto', 'fixed', 'log']);
+  });
+});

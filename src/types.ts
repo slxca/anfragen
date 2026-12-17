@@ -9,6 +9,8 @@ export interface Connection {
   port: number;
   bytesInPerSec: number;
   bytesOutPerSec: number;
+  /** Which way data currently flows; derived from the two rates. */
+  direction: 'IN' | 'OUT' | 'BOTH';
 }
 
 /** User-selected criteria for which connections to display. */

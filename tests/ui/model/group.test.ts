@@ -1,43 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { Connection } from '../../../src/types.js';
-import { groupConnections, rowRate, sortRows, type Row } from '../../../src/ui/model/group.js';
+import { DEFAULT_ALERT_BYTES_PER_SEC, exceedsThreshold, rowRate, type Row } from '../../../src/ui/model/group.js';
 
-function conn(overrides: Partial<Connection>): Connection {
+function makeRow(overrides: Partial<Row>): Row {
   return {
-    id: 'x',
-    protocol: 'TCP',
-    process: 'curl',
-    pid: 1,
-    remoteHost: 'example.com',
-    remoteIp: '1.2.3.4',
-    port: 443,
-    bytesInPerSec: 0,
-    bytesOutPerSec: 0,
-    ...overrides,
+    key: 'k', protocol: 'TCP', process: 'curl', host: 'example.com', port: 443, count: 1,
+    inPerSec: 0, outPerSec: 0, total: 0, direction: 'BOTH', ...overrides,
   };
 }
 
-describe('groupConnections', () => {
-  it('merges identical-looking connections and sums their rates', () => {
-    const rows = groupConnections([
-      conn({ id: 'a', bytesInPerSec: 10, bytesOutPerSec: 1 }),
-      conn({ id: 'b', bytesInPerSec: 5, bytesOutPerSec: 2 }),
-      conn({ id: 'c', port: 80 }),
-    ]);
-    expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({ count: 2, inPerSec: 15, outPerSec: 3 });
-  });
-});
-
-/** Groups a single connection and returns its row. */
-function toRow(overrides: Partial<Connection>): Row {
-  const [row] = groupConnections([conn(overrides)]);
-  if (!row) throw new Error('expected one row');
-  return row;
-}
-
 describe('rowRate', () => {
-  const row = toRow({ bytesInPerSec: 10, bytesOutPerSec: 30 });
+  const row = makeRow({ inPerSec: 10, outPerSec: 30 });
 
   it('uses the dominant direction for "all"', () => {
     expect(rowRate(row, 'all')).toEqual({ value: 40, arrow: '↑' });
@@ -49,17 +21,21 @@ describe('rowRate', () => {
   });
 
   it('has no arrow when idle', () => {
-    const idle = toRow({});
-    expect(rowRate(idle, 'all')).toEqual({ value: 0, arrow: ' ' });
+    expect(rowRate(makeRow({}), 'all')).toEqual({ value: 0, arrow: ' ' });
   });
 });
 
-describe('sortRows', () => {
-  it('puts busy rows first and idle ones last', () => {
-    const rows = groupConnections([
-      conn({ port: 1 }),
-      conn({ port: 2, bytesInPerSec: 50 }),
-    ]);
-    expect(sortRows(rows, 'all').map((r) => r.port)).toEqual([2, 1]);
+describe('exceedsThreshold', () => {
+  const MB = DEFAULT_ALERT_BYTES_PER_SEC;
+
+  it('defaults to 1 MB/s', () => {
+    expect(MB).toBe(1024 * 1024);
+  });
+  it('uses the combined rate and includes the boundary', () => {
+    expect(exceedsThreshold(makeRow({ inPerSec: MB / 2, outPerSec: MB / 2 }), MB)).toBe(true);
+    expect(exceedsThreshold(makeRow({ inPerSec: MB - 1 }), MB)).toBe(false);
+  });
+  it('is disabled by a non-positive threshold', () => {
+    expect(exceedsThreshold(makeRow({ inPerSec: 10 * MB }), 0)).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 const KB = 1024;
 const MB = KB * 1024;
+const GB = MB * 1024;
 
 function oneDecimal(value: number): string {
   return value.toFixed(1);
@@ -49,4 +50,22 @@ export function truncateMiddle(text: string, width: number): string {
   const tail = Math.floor((width - 1) / 2);
   const head = width - 1 - tail;
   return chars.slice(0, head).join('') + '…' + chars.slice(chars.length - tail).join('');
+}
+
+/** Formats a byte count as B, KB, MB or GB (1024-based). */
+export function formatBytes(bytes: number): string {
+  const value = Math.max(0, bytes);
+  if (value < KB) return `${Math.round(value)} B`;
+  if (value < MB) return `${oneDecimal(value / KB)} KB`;
+  if (value < GB) return `${oneDecimal(value / MB)} MB`;
+  return `${oneDecimal(value / GB)} GB`;
+}
+
+/** Compact duration such as "42s", "3m 05s" or "2h 10m". */
+export function formatDuration(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ${String(seconds % 60).padStart(2, '0')}s`;
+  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
 }

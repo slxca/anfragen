@@ -4,4 +4,7 @@ export const theme = {
   muted: 'gray',
   warn: '#e5c07b',
   error: '#e06c75',
+  incoming: 'green',
+  outgoing: 'magenta',
+  selectedBg: '#2d3142',
 } as const;

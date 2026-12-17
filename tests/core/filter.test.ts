@@ -13,6 +13,7 @@ function conn(overrides: Partial<Connection> = {}): Connection {
     port: 443,
     bytesInPerSec: 10,
     bytesOutPerSec: 10,
+    direction: 'BOTH',
     ...overrides,
   };
 }

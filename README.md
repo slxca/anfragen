@@ -14,7 +14,7 @@ A minimalist terminal UI that shows **live incoming and outgoing network traffic
 * **Per process, per connection:** protocol, process name, target host, port and current rate.
 * **Zero setup:** reads the data your OS already exposes (`nettop` on macOS, `ss` on Linux). Runs without root privileges.
 * **Readable by default:** busiest connections first, idle ones dimmed, identical connections merged (`claude ×5`), IP addresses resolved to hostnames in the background.
-* **Small and keyboard-driven:** five keys, a dark-mode-friendly palette, no mouse, no config file.
+* **Small and keyboard-driven:** a dark-mode-friendly palette, no mouse, no config file.
 
 ### Example output
 
@@ -30,7 +30,7 @@ $ npx anfragen
  TCP   webstorm           server-99-86-240…r.cloudfront.net   443    ↓ 994 B/s
  TCP   apsd               17.57.146.58                       5223        0 B/s
 
- q quit  p pause  l local hidden  t proto all  i dir in+out
+ q quit  p pause  l local hidden  t proto all  i dir in+out  s scale log …
 ```
 
 ---
@@ -52,27 +52,67 @@ npm install -g anfragen
 anfragen
 ```
 
+### Features
+
+* Live **↓ IN / ↑ OUT graph** (braille sparkline) with `log`, `auto` or `fixed` scale, plus rolling average and peak.
+* **Group** by connection, process or target; **sort** by rate, total, process, target or port.
+* **Session totals** per row (`TOTAL` column on terminals ≥ 100 columns) and a **detail drawer** with the full hostname, IP, PID, port, protocol, totals and active time.
+* **Search** by process, host, IP, PID or port; the graph follows the filtered view.
+* **Smart domains:** noisy cloud reverse-DNS names shorten to `googlecloud`, `aws-ec2` or `cloudfront`.
+* **Alerts:** rows at or above a rate threshold (default 1 MB/s) are highlighted.
+* **Export** the current view to JSON, or stream NDJSON for scripts (`--json`).
+* Runs in the alternate screen and redraws cleanly on resize.
+
 ### Key bindings
 
 | Key | Action |
 | :--- | :--- |
-| `q` | Quit |
-| `p` | Pause / resume (freezes the view; collection resumes with the next sample) |
+| `↑` / `↓` | Select a row |
+| `Enter` | Toggle the detail drawer for the selected row |
+| `/` | Search (type to filter; `Enter` keeps the filter, `Esc` clears it) |
+| `g` | Cycle grouping: connection → process → target |
+| `o` | Cycle sort: rate → total → process → target → port |
+| `d` | Toggle smart domain shortening |
+| `s` | Cycle graph scale: log → auto → fixed |
 | `l` | Show / hide localhost connections (hidden by default) |
 | `t` | Cycle protocol: all → TCP → UDP |
 | `i` | Cycle direction: all → in → out |
+| `p` | Pause / resume (freezes the view and stops session totals) |
+| `e` | Export the current view to `anfragen-export-<timestamp>.json` |
+| `Esc` | Close the drawer, then clear a kept search |
+| `q` | Quit |
 
-The footer always shows the current filter values. With direction `in` or `out`, the RATE column shows only that direction; otherwise it shows the total with an arrow for the dominant direction.
+While typing a search, every key is text, so `q` does not quit. The footer shows the current setting of each toggle.
+
+### CLI flags
+
+| Flag | Meaning |
+| :--- | :--- |
+| `--port <n>` | Only connections to remote port `n` |
+| `--process <name>` | Only processes whose name contains `name` (case-insensitive) |
+| `--interface <name>` | Reserved: the adapters don't report interfaces yet, so this exits with an error |
+| `--json` | No UI: print one JSON snapshot per line (NDJSON) per tick; stop with `Ctrl+C` |
+| `--refresh-ms <n>` | UI redraw interval, at least 10 (default 50) |
+| `--alert-mb <n>` | Highlight rows at or above `n` MB/s (default 1) |
+
+Flags accept `--flag value` or `--flag=value`.
+
+```bash
+anfragen --process chrome --port 443
+anfragen --json | jq '.totals'
+```
 
 ### Columns
 
 | Column | Meaning |
 | :--- | :--- |
+| `DIR` | `IN`, `OUT` or `↕` for both |
 | `PROTO` | `TCP` or `UDP` |
-| `PROCESS` | Owning process; `×N` means N identical connections were merged |
+| `PROCESS` | Owning process; `×N` means N connections were merged |
 | `TARGET` | Remote hostname (reverse DNS, resolved in the background) or IP address |
 | `PORT` | Remote port |
-| `RATE` | Current throughput in B/s, KB/s or MB/s with `↓` incoming / `↑` outgoing |
+| `RATE` | Current throughput with `↓` incoming / `↑` outgoing; with direction `in`/`out` only that direction |
+| `TOTAL` | Bytes moved this session (wide terminals only) |
 
 ---
 
@@ -93,19 +133,25 @@ The UI only knows the `NetworkSource` interface, so another data source (for exa
 
 ```text
 src/
-  cli.ts            entry point, signal handling
-  types.ts          Connection, NetworkFilter, NetworkSource
-  adapters/         NetworkSource implementations (swappable)
-    macos/          nettop: source.ts (process) + parser.ts
-    linux/          ss: source.ts (process) + parser.ts
-    shared.ts       counters -> rates, used by both
-  core/             pure helpers: filter, format, address, reverse-DNS cache
-  ui/               Ink UI; only knows the NetworkSource interface
-    components/     Header, FooterHints, ConnectionTable, TableRow, columns
-    hooks/          useConnections, useTerminalSize
-    model/          keyboard state reducer, row grouping, totals
-tests/              mirrors src/
+  cli.ts, cli-args.ts   entry point, flag parsing, signal handling
+  json-mode.ts          headless NDJSON mode (no Ink)
+  terminal-screen.ts    alternate screen helpers
+  types.ts              Connection, NetworkFilter, NetworkSource
+  adapters/             NetworkSource implementations (swappable)
+    macos/ linux/       nettop / ss: source.ts (process) + parser.ts
+    shared.ts           counters -> rates
+  core/                 pure, UI-free logic: filter, launch-filter, group, sort,
+                        session-totals, smart-domain, export, traffic-history,
+                        dns-cache, format, address, direction
+  ui/                   Ink UI; only knows the NetworkSource interface
+    App.tsx             layout only; hooks/useAppController wires everything
+    components/         Header, TopPanel, ConnectionTable, TableRow, FooterHints, ...
+    hooks/              useConnections, useViewModel, useKeyboard, useExport, ...
+    model/              UI state reducer, key routing, rows, selection, layout math
+tests/                  mirrors src/
 ```
+
+Data flows one way: adapter → `useConnections` (totals, DNS) → `useViewModel` (filter → group → sort → rows) → components. Everything below `ui/` is pure and unit-tested. `npm run lint` enforces small functions (≤ 35 lines, complexity ≤ 6) and files (≤ 250 lines).
 
 ---
 

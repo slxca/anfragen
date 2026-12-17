@@ -1,52 +1,57 @@
-import { useReducer } from 'react';
-import { Box, Text, useApp, useInput } from 'ink';
-import { applyFilter } from '../core/filter.js';
+import { Box, Text } from 'ink';
 import type { NetworkSource } from '../types.js';
 import { ConnectionTable } from './components/ConnectionTable.js';
 import { FooterHints } from './components/FooterHints.js';
-import { Header } from './components/Header.js';
-import { groupConnections } from './model/group.js';
-import { initialUiState, keyToCommand, toFilter, uiReducer } from './model/state.js';
-import { theme } from './theme.js';
+import { TopPanel } from './components/TopPanel.js';
+import { DetailDrawer } from './DetailDrawer.js';
+import { SearchBar } from './SearchBar.js';
+import { useAppController } from './hooks/useAppController.js';
+import { getMaxTableRows } from './layout.js';
+import { detailFor } from './model/detail.js';
+import { describeScreen } from './model/screen.js';
 import { computeTotals } from './model/totals.js';
-import { useConnections } from './hooks/useConnections.js';
-import { useTerminalSize } from './hooks/useTerminalSize.js';
+import { theme } from './theme.js';
 
-/**
- * Lines around the table rows: header (2) + gap (1), table header (1),
- * "… N more" (1), footer gap + line (2) and one spare line, so the output is
- * always shorter than the terminal and Ink never has to clear the screen.
- */
-const CHROME_ROWS = 8;
+interface AppProps {
+  source: NetworkSource;
+  refreshMs: number;
+  /** Rows at or above this combined rate are highlighted. */
+  alertBytesPerSec: number;
+  /** Makes Ink forget its last frame so the next render is painted in full. */
+  redraw: () => void;
+}
 
-/** Root component: owns UI state, wires keys, and lays out the screen. */
-export function App({ source }: { source: NetworkSource }) {
-  const { exit } = useApp();
-  const { columns, rows } = useTerminalSize();
-  const [state, dispatch] = useReducer(uiReducer, initialUiState);
-  const { connections, error, ready } = useConnections(source, state.paused);
-
-  useInput((input) => {
-    const command = keyToCommand(input);
-    if (command?.type === 'quit') exit();
-    else if (command) dispatch(command);
-  });
-
-  const visible = applyFilter(connections, toFilter(state));
-  const errorRows = error ? 1 : 0;
-  const maxRows = rows - CHROME_ROWS - errorRows;
+/** Root component: lays out the screen; all state and wiring live in useAppController. */
+export function App({ source, refreshMs, alertBytesPerSec, redraw }: AppProps) {
+  const { columns, rows, state, feed, view, toast } = useAppController(source, redraw);
+  const selected = view.groups.find((g) => g.key === state.selectedKey);
+  const parts = describeScreen(state, feed.error !== null, selected);
+  const totals = computeTotals(view.visible);
+  const detail = detailFor(state.detailOpen, selected, view.visible, state.groupMode, feed.totals);
 
   return (
-    <Box flexDirection="column" paddingX={1}>
-      <Header totals={computeTotals(visible)} paused={state.paused} ready={ready} />
-      {error && <Text color={theme.error}>{error.message}</Text>}
-      <ConnectionTable
-        rows={groupConnections(visible)}
-        direction={state.direction}
-        maxRows={maxRows}
-        terminalWidth={columns}
-        emptyMessage={ready ? 'No connections match the filters.' : 'Waiting for data…'}
+    <Box flexDirection="column" paddingX={1} height={rows} overflow="hidden">
+      <TopPanel
+        totals={totals}
+        paused={state.paused}
+        ready={feed.ready}
+        toast={toast}
+        scaleMode={state.scale}
+        refreshMs={refreshMs}
+        columns={columns}
       />
+      {feed.error && <Text color={theme.error} wrap="truncate-end">{feed.error.message}</Text>}
+      {parts.showSearch && <SearchBar query={state.query} editing={state.searching} />}
+      <ConnectionTable
+        rows={view.rows}
+        selectedKey={state.selectedKey}
+        alertBytesPerSec={alertBytesPerSec}
+        direction={state.direction}
+        maxRows={getMaxTableRows(rows, parts.extraLines)}
+        terminalWidth={columns}
+        emptyMessage={feed.ready ? 'No connections match the filters.' : 'Waiting for data…'}
+      />
+      {detail && <DetailDrawer lines={detail} />}
       <FooterHints state={state} />
     </Box>
   );

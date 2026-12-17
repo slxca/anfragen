@@ -1,3 +1,4 @@
+import { deriveDirection } from '../core/direction.js';
 import type { Connection } from '../types.js';
 
 /**
@@ -27,6 +28,12 @@ export function ratePerSecond(previous: number, current: number, elapsedSec: num
 }
 
 /**
+ * Shortest interval a rate is computed over. After a stall the OS tool can
+ * deliver two samples back to back; dividing by the tiny gap would fake a spike.
+ */
+export const MIN_ELAPSED_SEC = 0.5;
+
+/**
  * Turns two cumulative samples into connection rates. Connections that are
  * new in this sample are reported with 0 rate: their first counter value
  * covers an unknown time span, so it can't be turned into a rate.
@@ -36,8 +43,11 @@ export function computeConnections(
   current: readonly RawConnection[],
   elapsedSec: number,
 ): Connection[] {
+  const elapsed = Math.max(elapsedSec, MIN_ELAPSED_SEC);
   return current.map((raw) => {
     const before = previous.get(raw.id);
+    const bytesInPerSec = before ? ratePerSecond(before.bytesIn, raw.bytesIn, elapsed) : 0;
+    const bytesOutPerSec = before ? ratePerSecond(before.bytesOut, raw.bytesOut, elapsed) : 0;
     return {
       id: raw.id,
       protocol: raw.protocol,
@@ -46,8 +56,9 @@ export function computeConnections(
       remoteHost: raw.remoteIp,
       remoteIp: raw.remoteIp,
       port: raw.remotePort,
-      bytesInPerSec: before ? ratePerSecond(before.bytesIn, raw.bytesIn, elapsedSec) : 0,
-      bytesOutPerSec: before ? ratePerSecond(before.bytesOut, raw.bytesOut, elapsedSec) : 0,
+      bytesInPerSec,
+      bytesOutPerSec,
+      direction: deriveDirection(bytesInPerSec, bytesOutPerSec),
     };
   });
 }

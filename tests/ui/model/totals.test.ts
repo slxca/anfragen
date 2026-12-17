@@ -12,6 +12,7 @@ const base: Connection = {
   port: 443,
   bytesInPerSec: 0,
   bytesOutPerSec: 0,
+  direction: 'BOTH',
 };
 
 describe('computeTotals', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatRate, padColumn, padColumnStart, truncate, truncateMiddle } from '../../src/core/format.js';
+import { formatBytes, formatDuration, formatRate, padColumn, padColumnStart, truncate, truncateMiddle } from '../../src/core/format.js';
 
 describe('formatRate', () => {
   it.each([
@@ -60,5 +60,28 @@ describe('truncateMiddle', () => {
     expect(cut.startsWith('fe80::')).toBe(true);
     expect(cut.endsWith('3dc0')).toBe(true);
     expect(cut).toContain('…');
+  });
+});
+
+describe('formatBytes', () => {
+  it('picks a readable unit', () => {
+    expect(formatBytes(0)).toBe('0 B');
+    expect(formatBytes(1536)).toBe('1.5 KB');
+    expect(formatBytes(5 * 1024 * 1024)).toBe('5.0 MB');
+    expect(formatBytes(3 * 1024 ** 3)).toBe('3.0 GB');
+  });
+  it('treats negatives as zero', () => {
+    expect(formatBytes(-5)).toBe('0 B');
+  });
+});
+
+describe('formatDuration', () => {
+  it('formats seconds, minutes and hours', () => {
+    expect(formatDuration(42_000)).toBe('42s');
+    expect(formatDuration(185_000)).toBe('3m 05s');
+    expect(formatDuration(7_800_000)).toBe('2h 10m');
+  });
+  it('never goes negative', () => {
+    expect(formatDuration(-1000)).toBe('0s');
   });
 });
