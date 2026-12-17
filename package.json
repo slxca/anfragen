@@ -1,6 +1,6 @@
 {
   "name": "anfragen",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Minimalist terminal UI showing live incoming and outgoing network traffic per process.",
   "funding": "https://github.com/sponsors/slxca",
   "keywords": [
