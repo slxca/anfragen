@@ -1,10 +1,12 @@
 import { Box, Text } from 'ink';
+import type { UpdateInfo } from '../core/version.js';
 import type { NetworkSource } from '../types.js';
 import { ConnectionTable } from './components/ConnectionTable.js';
 import { FooterHints } from './components/FooterHints.js';
 import { TopPanel } from './components/TopPanel.js';
 import { DetailDrawer } from './DetailDrawer.js';
 import { SearchBar } from './SearchBar.js';
+import { useUpdateInfo } from './hooks/useUpdateInfo.js';
 import { useAppController } from './hooks/useAppController.js';
 import { getMaxTableRows } from './layout.js';
 import { detailFor } from './model/detail.js';
@@ -19,10 +21,13 @@ interface AppProps {
   alertBytesPerSec: number;
   /** Makes Ink forget its last frame so the next render is painted in full. */
   redraw: () => void;
+  /** Background check for a newer release; resolves to null when up to date. */
+  updateCheck: Promise<UpdateInfo | null>;
 }
 
 /** Root component: lays out the screen; all state and wiring live in useAppController. */
-export function App({ source, refreshMs, alertBytesPerSec, redraw }: AppProps) {
+export function App({ source, refreshMs, alertBytesPerSec, redraw, updateCheck }: AppProps) {
+  const update = useUpdateInfo(updateCheck);
   const { columns, rows, state, feed, view, toast } = useAppController(source, redraw);
   const selected = view.groups.find((g) => g.key === state.selectedKey);
   const parts = describeScreen(state, feed.error !== null, selected);
@@ -39,6 +44,7 @@ export function App({ source, refreshMs, alertBytesPerSec, redraw }: AppProps) {
         scaleMode={state.scale}
         refreshMs={refreshMs}
         columns={columns}
+        update={update}
       />
       {feed.error && <Text color={theme.error} wrap="truncate-end">{feed.error.message}</Text>}
       {parts.showSearch && <SearchBar query={state.query} editing={state.searching} />}

@@ -52,6 +52,8 @@ npm install -g anfragen
 anfragen
 ```
 
+On start, `anfragen` checks the npm registry for a newer release and shows a hint in the header and after quitting. Update with `npm install -g anfragen@latest`. Disable the check with `ANFRAGEN_NO_UPDATE_CHECK=1` (also off for `CI` / `NO_UPDATE_NOTIFIER`, and in `--json` mode).
+
 ### Features
 
 * Live **↓ IN / ↑ OUT graph** (braille sparkline) with `log`, `auto` or `fixed` scale, plus rolling average and peak.
